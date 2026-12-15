@@ -21,10 +21,18 @@ const { promptOptions, ...library } = librarySpec;
 
 export const runtime = "nodejs";
 
-const apiKey = requiredEnv("THESYS_API_KEY");
-const openai = createOpenAI({ baseURL: "https://api.thesys.dev/v1", apiKey });
-
 export async function POST(req: Request) {
+  let apiKey: string;
+  try {
+    apiKey = requiredEnv("THESYS_API_KEY");
+  } catch {
+    return Response.json(
+      { error: { message: "THESYS_API_KEY is not configured" } },
+      { status: 500 },
+    );
+  }
+  const openai = createOpenAI({ baseURL: "https://api.thesys.dev/v1", apiKey });
+
   const {
     messages,
     threadId,
