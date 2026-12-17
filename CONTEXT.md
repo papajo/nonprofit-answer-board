@@ -16,7 +16,7 @@ Next.js 16 (App Router) + React 19 app built on OpenUI Cloud (`@openuidev/*`, Ve
 - `scripts/sample-webhook-*.json` sample Meta payloads; `scripts/whatsapp-proof.mjs` offline compiler proof.
 
 ## Conventions
-- Commands: `npm run typecheck`, `npm run lint`, `npm run build`. No test suite yet.
+- Commands: `npm run typecheck`, `npm run lint`, `npm run build`. `npm test` (vitest).
 - `THESYS_API_KEY` is read lazily in the chat route so `next build` passes without it. Keep it that way.
 - Env var names live in `.env.example`; values stay empty and are never committed or printed. `.env*` is git-ignored.
 - Without WhatsApp credentials the sender runs in dry-run mode and logs `[whatsapp:dry-run] would send ...` to stdout.
