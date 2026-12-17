@@ -2,7 +2,7 @@
 
 import { OpenUIWordmark } from "@/components/openui-wordmark";
 import { usePersistedModel } from "@/hooks/use-persisted-model";
-import { MODEL_OPTIONS } from "@/lib/models";
+import { availableModels } from "@/lib/models";
 import { OPENUI_LOGO, STARTERS } from "@/lib/starters";
 import { library, ThemeProvider } from "@openuidev/intelligent-ui-library";
 import {
@@ -16,11 +16,12 @@ import {
   WelcomeMascot,
 } from "@openuidev/react-ui";
 
-export default function CloudChat() {
+export default function CloudChat({ publicDemo = false }: { publicDemo?: boolean }) {
+  const models = availableModels(publicDemo);
   // Follows the system theme until the footer toggle is first used, then
   // remembers the choice.
   const { setPreference, mode } = useThemeModePreference();
-  const [selectedModel, setSelectedModel] = usePersistedModel();
+  const [selectedModel, setSelectedModel] = usePersistedModel(publicDemo);
   // The route returns the AI SDK's native UIMessage stream, so the browser
   // decodes it with the SDK's own adapter and message format.
   const llm = fetchLLM({
@@ -54,7 +55,7 @@ export default function CloudChat() {
           agentName=""
           logo={
             <ModelSwitcher
-              models={MODEL_OPTIONS}
+              models={models}
               value={selectedModel}
               onValueChange={setSelectedModel}
             />
@@ -64,7 +65,7 @@ export default function CloudChat() {
           showChatTitle={false}
           start={
             <ModelSwitcher
-              models={MODEL_OPTIONS}
+              models={models}
               value={selectedModel}
               onValueChange={setSelectedModel}
             />

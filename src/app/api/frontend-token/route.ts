@@ -1,4 +1,5 @@
 import { openui, userId } from "@/lib/openui";
+import { rateLimit } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 
 /**
@@ -7,7 +8,9 @@ import { NextResponse } from "next/server";
  * For multi-user apps, derive user_id from your server-side auth session
  * here — never from the request body.
  */
-export async function POST() {
+export async function POST(req: Request) {
+  const limited = rateLimit(req, "frontend-token", 30);
+  if (limited) return limited;
   try {
     const { token, expires_at } = await openui.createFrontendToken({ userId });
     return NextResponse.json({ token, expires_at });

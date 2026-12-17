@@ -2,16 +2,16 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-import { DEFAULT_MODEL, MODEL_OPTIONS } from "@/lib/models";
+import { DEFAULT_MODEL, availableModels } from "@/lib/models";
 
 // The chosen model is saved in localStorage so it survives a page refresh.
 const MODEL_STORAGE_KEY = "openui-cloud:selected-model";
 
-export function getPersistedModel(): string {
+export function getPersistedModel(publicDemo = false): string {
   if (typeof window === "undefined") return DEFAULT_MODEL;
   try {
     const saved = window.localStorage.getItem(MODEL_STORAGE_KEY);
-    if (saved && MODEL_OPTIONS.some((option) => option.id === saved)) {
+    if (saved && availableModels(publicDemo).some((option) => option.id === saved)) {
       return saved;
     }
   } catch {
@@ -21,13 +21,15 @@ export function getPersistedModel(): string {
 }
 
 // Like useState, but the value is remembered across refreshes.
-export function usePersistedModel(): readonly [string, (model: string) => void] {
+export function usePersistedModel(
+  publicDemo = false,
+): readonly [string, (model: string) => void] {
   const [model, setModel] = useState(DEFAULT_MODEL);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setModel(getPersistedModel());
-  }, []);
+    setModel(getPersistedModel(publicDemo));
+  }, [publicDemo]);
 
   // Update the model and save the new choice to localStorage.
   const selectModel = useCallback((next: string) => {
