@@ -9,7 +9,7 @@
  *
  * Sending is env-driven:
  *   WHATSAPP_ACCESS_TOKEN + WHATSAPP_PHONE_NUMBER_ID set  -> real sends to
- *     https://graph.facebook.com/v21.0/<phone_number_id>/messages
+ *     https://graph.facebook.com/<WHATSAPP_GRAPH_API_VERSION, default v23.0>/<phone_number_id>/messages
  *   either missing -> DRY-RUN: payloads are logged (and appended to
  *     WHATSAPP_DRY_RUN_LOG as JSON lines when that var is set) instead of
  *     sent, so the webhook can be tested end-to-end with no secrets.
@@ -87,7 +87,7 @@ export async function sendWhatsAppMessage(
   }
 
   const res = await fetch(
-    `https://graph.facebook.com/v21.0/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
+    `https://graph.facebook.com/${process.env.WHATSAPP_GRAPH_API_VERSION || "v23.0"}/${process.env.WHATSAPP_PHONE_NUMBER_ID}/messages`,
     {
       method: "POST",
       headers: {
