@@ -8,9 +8,9 @@
  * How Twilio Sandbox works: Twilio POSTs each incoming WhatsApp message
  * to this URL as form-encoded fields (Body, From, To, ...). Whatever
  * TwiML (XML) this route answers with is sent back to the sender as
- * WhatsApp message(s). Reply-only flow: no Twilio account SID, no auth
- * token, no SDK, no outbound API call — so there are no credentials to
- * handle here at all.
+ * WhatsApp message(s). Reply-only flow: no SDK, no outbound API call.
+ * Requests are authenticated by X-Twilio-Signature (TWILIO_AUTH_TOKEN,
+ * see src/lib/webhook-security.ts).
  *
  * Interaction (stateless, one message at a time):
  *   any text        -> the sample policy board + a numbered menu
@@ -22,6 +22,8 @@
  * ("Sunshine Seniors of Tampa Bay", fictional, labelled invented in the
  * messages themselves). No model call — same fixed sample board as v1.
  */
+
+import { verifyTwilioSignature } from "@/lib/webhook-security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -106,15 +108,19 @@ function twiml(messages: string[]): Response {
 
 export async function POST(req: Request) {
   let incoming = "";
+  let params: URLSearchParams;
   try {
-    const form = await req.formData();
-    incoming = String(form.get("Body") ?? "").trim();
+    params = new URLSearchParams(await req.text());
   } catch {
     // Not form-encoded — Twilio always sends form-encoded, so this is a
     // bad/manual request. Answer with an empty TwiML (200, no reply)
     // rather than an error Twilio would retry.
     return twiml([]);
   }
+
+  const check = verifyTwilioSignature(req, params);
+  if (!check.ok) return check.response;
+  incoming = (params.get("Body") ?? "").trim();
 
   const picked = WORKFLOWS[incoming];
   if (picked) {

@@ -103,7 +103,7 @@ Write it down for the next 30 minutes.
 
 ## Step 6 — The four values, and exactly where each goes
 
-All four go into **Vercel → your project → Settings → Environment
+All of these go into **Vercel → your project → Settings → Environment
 Variables** (names must match exactly — these are the names in
 `.env.example`):
 
@@ -112,6 +112,8 @@ Variables** (names must match exactly — these are the names in
 | `WHATSAPP_VERIFY_TOKEN` | the word you invented in Step 4 | your head / your note |
 | `WHATSAPP_ACCESS_TOKEN` | the temporary access token | Meta console, Step 2 |
 | `WHATSAPP_PHONE_NUMBER_ID` | the Phone number ID (**not** the phone number) | Meta console, Step 2 |
+| `WHATSAPP_APP_SECRET` | the Meta App Secret (click Show) | Meta console: App settings → Basic. **Required in production** — without it the webhook answers 500; with it, unsigned POSTs get 401 |
+| `WHATSAPP_GRAPH_API_VERSION` | optional, e.g. `v23.0` | blank uses the built-in default |
 | `THESYS_API_KEY` | your OpenUI key | only needed for the web chat page, not for WhatsApp v1 — you can leave this one for later if you haven't claimed the key yet |
 
 After adding or changing any of these: **Deployments → ⋯ on the newest

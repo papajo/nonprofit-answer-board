@@ -15,6 +15,7 @@
  */
 
 import { handleInteractiveReply, handleTextMessage } from "@/lib/whatsapp";
+import { alreadySeen, verifyMetaSignature } from "@/lib/webhook-security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -87,9 +88,13 @@ async function processMessage(message: WhatsAppMessage): Promise<void> {
 }
 
 export async function POST(req: Request) {
+  const raw = await req.text();
+  const check = verifyMetaSignature(raw, req.headers.get("x-hub-signature-256"));
+  if (!check.ok) return check.response;
+
   let body: WebhookBody;
   try {
-    body = (await req.json()) as WebhookBody;
+    body = JSON.parse(raw) as WebhookBody;
   } catch {
     return new Response("Invalid JSON", { status: 400 });
   }
@@ -97,6 +102,10 @@ export async function POST(req: Request) {
   for (const entry of body.entry ?? []) {
     for (const change of entry.changes ?? []) {
       for (const message of change.value?.messages ?? []) {
+        if (message.id && alreadySeen(message.id)) {
+          console.log(`[whatsapp] skipping duplicate message ${message.id}`);
+          continue;
+        }
         try {
           await processMessage(message);
         } catch (err) {
