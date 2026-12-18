@@ -31,14 +31,19 @@ describe("Twilio WhatsApp route", () => {
   it.each([
     ["1", "Grant draft"],
     ["2", "Donor thank-you"],
-    ["3", "Board summary"],
-  ])("answers %s with a confirmation plus the menu", async (digit, label) => {
+    ["3", "Board-meeting summary"],
+  ])("answers %s with that workflow's three-step card plus the menu", async (digit, label) => {
     const res = await post(new URLSearchParams({ Body: digit }).toString());
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toContain("text/xml");
     const messages = messagesOf(await res.text());
     expect(messages).toHaveLength(2);
-    expect(messages[0]).toContain(`You picked “${label}”`);
+    expect(messages[0]).toContain(label);
+    expect(messages[0]).toContain("AI drafts");
+    expect(messages[0]).toContain("A named human checks");
+    expect(messages[0]).toContain("A human sends");
+    expect(messages[0]).toContain("AI never sends anything alone");
+    expect(messages[0]).not.toContain("Choice saved");
     expect(messages[1]).toContain("Pick a starter workflow");
   });
 
@@ -48,6 +53,28 @@ describe("Twilio WhatsApp route", () => {
     expect(messages).toHaveLength(2);
     expect(messages[0]).toContain("Sunshine Seniors of Tampa Bay");
     expect(messages[1]).toContain("Reply with a number");
+  });
+
+  it("keeps the sample board when live answers are off, even with the key set", async () => {
+    vi.stubEnv("THESYS_API_KEY", "sk-test");
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    const res = await post(new URLSearchParams({ Body: "what about volunteers?" }).toString());
+    expect(messagesOf(await res.text())[0]).toContain("Sunshine Seniors of Tampa Bay");
+    expect(fetchSpy).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("apologises, then sends the sample board, when the live model fails", async () => {
+    vi.stubEnv("WHATSAPP_LIVE_ANSWERS", "true");
+    vi.stubEnv("THESYS_API_KEY", "");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await post(new URLSearchParams({ Body: "what about volunteers?" }).toString());
+    const messages = messagesOf(await res.text());
+    expect(messages).toHaveLength(3);
+    expect(messages[0]).toContain("Sorry");
+    expect(messages[0]).not.toMatch(/THESYS|Missing|env/i);
+    expect(messages[1]).toContain("Sunshine Seniors of Tampa Bay");
   });
 
   it("escapes XML special characters in the TwiML", async () => {

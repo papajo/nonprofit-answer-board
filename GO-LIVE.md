@@ -3,9 +3,10 @@
 **What this does:** a staffer (for the demo: you) texts a WhatsApp number,
 and the Nonprofit Answer Board replies with its 3 messages — the policy
 text, the workflow button card, and the next-steps list. Tapping a button
-gets the card back, re-rendered with your choice saved. No AI call is made
-in this version — the answer is the built-in sample board (invented sample
-org, labelled invented). That is deliberate: it proves the whole pipe
+shows that workflow's three-step card (AI drafts, a named human checks, a
+human sends) and then the cards again. By default no AI call is made — the
+answer is the built-in sample board (invented sample org, labelled
+invented); live answers are an opt-in flag (see "Live answers" below). That is deliberate: it proves the whole pipe
 before any model cost or extra key is involved.
 
 **The code is done and tested** (webhook route, handshake, dry-run sends —
@@ -143,9 +144,10 @@ deployment → Redeploy**, or the running app won't see them.
 2. You should get **3 messages back**: the policy text (Encouraged /
    Ask first / Off-limits), the **Pick a starter workflow** button card,
    and the **Next steps** list.
-3. Tap **Grant draft**. You should get a short confirmation plus the
-   button and list cards again — that's the tap being handled with no
-   AI call.
+3. Tap **Grant draft**. You should get the three-step Grant draft card
+   (AI drafts → a named human checks → a human sends; "AI never sends
+   anything alone") plus the button and list cards again — that's the tap
+   being handled with no AI call.
 
 If nothing comes back: check Vercel → your project → **Logs** while you
 text again — the webhook calls show there, and Muse can read a screenshot
@@ -171,16 +173,42 @@ of them and tell you which step is off.
     byte-for-byte the same payloads the original proof produced.
   - `POST` with a simulated **Grant draft** button tap (fixture:
     `scripts/sample-webhook-tap.json`) → 200, and 3 more payloads to the
-    same number: the "You picked…" confirmation + the re-rendered button
-    and list cards.
+    same number: the Grant draft three-step card + the re-rendered button
+    and list cards. (Originally a "You picked…" confirmation; replaced by
+    the workflow card.)
 
-## Known v1 limits (accepted, on purpose)
+## Live answers (optional, off by default)
 
-- **Any** text gets the same sample board — there is no model call yet.
-  Wiring the model in (with the WhatsApp system prompt from the proof)
-  is v2, and needs `THESYS_API_KEY`.
-- Button-tap state is kept **in memory** on the server. If the app
-  restarts or Vercel moves the request to a fresh instance, a tap falls
-  back to the board's starting state (the cards still come back). A real
-  store is a v2 job.
+Set `WHATSAPP_LIVE_ANSWERS=true` (plus `THESYS_API_KEY`, server-side only)
+and free text is answered by the model through OpenUI Gateway instead of
+the fixed sample board. The model defaults to the free
+`google/gemini-3.6-flash-free`; `WHATSAPP_LIVE_MODEL` may name another
+model the app offers (free-only while `PUBLIC_DEMO=true`). Its OpenUI Lang
+answer is compiled to WhatsApp messages exactly like the sample. If the
+model errors, times out, or returns something that won't render, the user
+gets one short apology plus the sample board — never error details (those
+go to the server log only). Button taps still never call the model. Each
+text costs one model call (free models count against the free allowance),
+so leave the flag off on a public number unless you want that.
+
+## Sessions
+
+Button taps re-render the program saved for that sender. That state lives
+behind the `SessionStore` interface in `src/lib/session-store.ts`; the
+built-in `MemorySessionStore` expires entries after 1 hour and holds at
+most 1000 senders (stalest dropped first). An expired or missing session
+just re-renders from the sample program — taps never fail. **Redis/DB
+seam:** implement `SessionStore` (`get`/`set`, may be async; use the key's
+TTL for expiry) and install it once at startup with `setSessionStore()`
+from `src/lib/whatsapp.ts`. Needed on serverless or multi-instance deploys,
+and for live answers to survive a cold start.
+
+## Known limits (accepted, on purpose)
+
+- With live answers off (the default) **any** text gets the same sample
+  board.
+- The default session store is **in memory** per server instance (see
+  "Sessions"): after a restart or on a fresh serverless instance a tap
+  re-renders from the sample program, so a tap on a *live* answer's
+  buttons restarts from the sample board. A real store fixes that.
 - Temporary access token ≈ 24 h (see Step 2).

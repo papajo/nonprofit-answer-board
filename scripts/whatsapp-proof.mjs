@@ -28,6 +28,7 @@ import {
   buildSystemPrompt,
   decodeReplyId,
 } from "@openuidev/channels/whatsapp";
+import { build } from "esbuild";
 import { writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
@@ -35,37 +36,45 @@ import { dirname, join } from "node:path";
 const rootDir = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 // ---------------------------------------------------------------------------
-// 1. The WhatsApp system prompt (what a live bot sends the model).
-//    Extra rules are the nonprofit house rules from src/lib/nonprofit.ts
-//    (NONPROFIT_RULES), shortened for this proof.
+// 0. Load the shared content. src/lib/nonprofit.ts (+ src/lib/sample-content.ts,
+//    which builds the program from it) are TypeScript, so bundle them on the fly.
+//    Edit the content there, never here.
 // ---------------------------------------------------------------------------
-const systemPrompt = buildSystemPrompt(undefined, [
-  "You are the Nonprofit Answer Board, an assistant for small nonprofit staff who are not technical.",
-  "For AI-policy questions, always answer with three clearly labelled groups: Encouraged, Ask first, and Off-limits, each item with a one-line plain-English reason.",
-  "For task questions, show the workflow steps in order: 1) AI drafts, 2) a named human checks and edits, 3) a human sends or files it. State plainly: AI never sends anything alone.",
-  "Never ask for, or show, passwords, bank details, donor payment details, or personal health information.",
-]);
+const bundled = await build({
+  entryPoints: [join(rootDir, "src/lib/sample-content.ts")],
+  bundle: true,
+  write: false,
+  format: "esm",
+  platform: "node",
+});
+const content = await import(
+  "data:text/javascript;base64," + Buffer.from(bundled.outputFiles[0].text).toString("base64")
+);
+const nonprofit = await build({
+  entryPoints: [join(rootDir, "src/lib/nonprofit.ts")],
+  bundle: true,
+  write: false,
+  format: "esm",
+  platform: "node",
+});
+const { NONPROFIT_RULES } = await import(
+  "data:text/javascript;base64," + Buffer.from(nonprofit.outputFiles[0].text).toString("base64")
+);
+
+// ---------------------------------------------------------------------------
+// 1. The WhatsApp system prompt (what a live bot sends the model) — the same
+//    house rules the web app uses (NONPROFIT_RULES).
+// ---------------------------------------------------------------------------
+const systemPrompt = buildSystemPrompt(undefined, NONPROFIT_RULES);
 writeFileSync(join(rootDir, "whatsapp-system-prompt.txt"), systemPrompt);
 console.log(`System prompt built: ${systemPrompt.length} chars`);
 
 // ---------------------------------------------------------------------------
 // 2. Fixed sample program — stands in for the model's OpenUI Lang answer to
-//    "What should our AI policy say?" Content is the invented sample data
-//    from src/lib/nonprofit.ts (Sunshine Seniors of Tampa Bay, fictional).
+//    "What should our AI policy say?" Built from src/lib/nonprofit.ts
+//    (Sunshine Seniors of Tampa Bay, fictional).
 // ---------------------------------------------------------------------------
-const SAMPLE_PROGRAM = [
-  "root = Root([head, intro, facts, enc, ask, off, pick, next])",
-  '$workflow = ""',
-  '$nextStep = ""',
-  'head = Header("AI policy — Sunshine Seniors of Tampa Bay")',
-  'intro = Text("Invented sample data — demo only; this sample org is fictional. You asked: *What should our AI policy say?*")',
-  'facts = Fields([Field("Org", "Sunshine Seniors of Tampa Bay (fictional sample org)"), Field("Team", "6 staff, 20 volunteers"), Field("Work", "Rides, check-in calls, and tech help for seniors living alone")])',
-  'enc = Markdown("*Encouraged* — safe to do today\\n• Draft donor thank-you notes — a human reads and signs every note\\n• Summarise board meetings — one page the board can check\\n• First draft of a grant application — staff add the real numbers and story\\n• Rewrite flyers in plain English or Spanish — staff approve the final text")',
-  'ask = Markdown("*Ask first* — a named person approves\\n• Post anything public — the exact words are approved first\\n• Use a real client\'s story or photo — needs that person\'s written OK\\n• Email a whole donor list — a human checks the list first")',
-  'off = Markdown("*Off-limits* — never in AI tools\\n• Passwords or bank / card details\\n• A senior\'s health or personal details\\n• AI sending a message with no human check\\n• AI making the final call on who gets help — people decide about people")',
-  'pick = Card("*Pick a starter workflow*\\nAI drafts, a named human checks, a human sends. AI never sends anything alone.", [Button("Grant draft", Action([@Set($workflow, "grant-draft")])), Button("Donor thank-you", Action([@Set($workflow, "donor-thank-you")])), Button("Board summary", Action([@Set($workflow, "board-summary")]))], "Invented sample data — demo only")',
-  'next = Select("Next steps", $nextStep, "What will you do next?", [Option("run-workflow", "Run one workflow", "Pick one workflow and run it once this week"), Option("read-off-limits", "Read Off-limits aloud", "5 minutes at the next staff meeting"), Option("save-board", "Save this board", "Shared drive or a printed copy for all staff"), Option("book-review", "Book a review", "30 minutes in two weeks: what felt risky?")])',
-].join("\n");
+const SAMPLE_PROGRAM = content.buildSampleProgram();
 
 // ---------------------------------------------------------------------------
 // 3. Compile the program to WhatsApp Cloud API payloads.
