@@ -15,7 +15,6 @@ import { storeTurn } from "@/lib/history";
 import { resolveRequestedModel } from "@/lib/models";
 import { ownsThread } from "@/lib/openui";
 import { rateLimit } from "@/lib/rate-limit";
-import { appTools } from "@/lib/tools";
 
 // The generated spec carries the library and its prompt options; generateSystemPrompt takes them separately.
 const { promptOptions, ...library } = librarySpec;
@@ -95,7 +94,6 @@ export async function POST(req: Request) {
     model: openai.chat(model),
     system: generateSystemPrompt({ cloud: true, library, promptOptions }),
     messages: modelMessages,
-    tools: appTools,
     stopWhen: stepCountIs(5),
     abortSignal: req.signal,
     // Save the completed turn so OpenUI Cloud storage can reload the thread.
