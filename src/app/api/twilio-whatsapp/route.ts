@@ -14,75 +14,22 @@
  *
  * Interaction (stateless, one message at a time):
  *   any text        -> the sample policy board + a numbered menu
- *   "1" / "2" / "3" -> "You picked ..." confirmation + the menu again
+ *   "1" / "2" / "3" -> that workflow's three-step card + the menu again
  *
  * Trade-off vs the Meta route (src/app/api/whatsapp): the Sandbox sends
  * plain text only, so the button card and list card become a numbered
  * text menu. The board content is the same invented sample data
  * ("Sunshine Seniors of Tampa Bay", fictional, labelled invented in the
- * messages themselves). No model call — same fixed sample board as v1.
+ * messages themselves). No model call. All text comes from
+ * src/lib/sample-content.ts (built from src/lib/nonprofit.ts).
  */
 
+import { boardText, menuText, workflowByDigit, workflowCardText } from "@/lib/sample-content";
+import { liveAnswerText } from "@/lib/whatsapp";
 import { verifyTwilioSignature } from "@/lib/webhook-security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-/** The sample policy board — same text the Meta route's compiled
- *  payload carries (see whatsapp-payload.json, message 1). */
-const BOARD_TEXT = [
-  "*AI policy — Sunshine Seniors of Tampa Bay*",
-  "",
-  "Invented sample data — demo only; this sample org is fictional. You asked: *What should our AI policy say?*",
-  "",
-  "*Org:* Sunshine Seniors of Tampa Bay (fictional sample org)",
-  "*Team:* 6 staff, 20 volunteers",
-  "*Work:* Rides, check-in calls, and tech help for seniors living alone",
-  "",
-  "*Encouraged* — safe to do today",
-  "• Draft donor thank-you notes — a human reads and signs every note",
-  "• Summarise board meetings — one page the board can check",
-  "• First draft of a grant application — staff add the real numbers and story",
-  "• Rewrite flyers in plain English or Spanish — staff approve the final text",
-  "",
-  "*Ask first* — a named person approves",
-  "• Post anything public — the exact words are approved first",
-  "• Use a real client's story or photo — needs that person's written OK",
-  "• Email a whole donor list — a human checks the list first",
-  "",
-  "*Off-limits* — never in AI tools",
-  "• Passwords or bank / card details",
-  "• A senior's health or personal details",
-  "• AI sending a message with no human check",
-  "• AI making the final call on who gets help — people decide about people",
-].join("\n");
-
-/** The 3 starter workflows, as a numbered menu (plain-text stand-in for
- *  the Meta route's button card). */
-const WORKFLOWS: Record<string, string> = {
-  "1": "Grant draft",
-  "2": "Donor thank-you",
-  "3": "Board summary",
-};
-
-/** Starter workflows + next steps (the Meta route's list card), as text. */
-const MENU_TEXT = [
-  "*Pick a starter workflow*",
-  "AI drafts, a named human checks, a human sends. AI never sends anything alone.",
-  "",
-  "Reply with a number:",
-  "1 — Grant draft",
-  "2 — Donor thank-you",
-  "3 — Board summary",
-  "",
-  "*Next steps*",
-  "• Run one workflow — pick one workflow and run it once this week",
-  "• Read Off-limits aloud — 5 minutes at the next staff meeting",
-  "• Save this board — shared drive or a printed copy for all staff",
-  "• Book a review — 30 minutes in two weeks: what felt risky?",
-  "",
-  "Invented sample data — demo only",
-].join("\n");
 
 function escapeXml(text: string): string {
   return text
@@ -122,16 +69,16 @@ export async function POST(req: Request) {
   if (!check.ok) return check.response;
   incoming = (params.get("Body") ?? "").trim();
 
-  const picked = WORKFLOWS[incoming];
-  if (picked) {
-    return twiml([
-      `You picked “${picked}”. Choice saved — pick another workflow any time, or send any text to see the full board again (no new AI call was made).`,
-      MENU_TEXT,
-    ]);
-  }
+  const picked = workflowByDigit(incoming);
+  if (picked) return twiml([workflowCardText(picked), menuText()]);
+
+  // Opt-in live answer (WHATSAPP_LIVE_ANSWERS=true); on failure an apology
+  // goes out ahead of the sample board.
+  const live = await liveAnswerText(incoming);
+  if (live && "text" in live) return twiml([live.text]);
 
   // Any other text (including the first message): the full board + menu.
-  return twiml([BOARD_TEXT, MENU_TEXT]);
+  return twiml([...(live ? [live.apology] : []), boardText(), menuText()]);
 }
 
 /** Browser health check — handy for confirming the deployed URL is live

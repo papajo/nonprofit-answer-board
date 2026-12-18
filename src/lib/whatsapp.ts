@@ -4,8 +4,9 @@
  * The compile half is exactly what scripts/whatsapp-proof.mjs proved:
  * a fixed OpenUI Lang program (the sample policy answer) compiled by
  * @openuidev/channels' whatsappChannel into WhatsApp Cloud API payloads.
- * No model call: any incoming text gets this sample board back. A live v2
- * would call the model with the WhatsApp system prompt instead.
+ * By default there is no model call: any incoming text gets this sample
+ * board back. With WHATSAPP_LIVE_ANSWERS=true free text goes to the model
+ * instead (src/lib/whatsapp-live.ts), falling back to the sample board.
  *
  * Sending is env-driven:
  *   WHATSAPP_ACCESS_TOKEN + WHATSAPP_PHONE_NUMBER_ID set  -> real sends to
@@ -14,47 +15,39 @@
  *     WHATSAPP_DRY_RUN_LOG as JSON lines when that var is set) instead of
  *     sent, so the webhook can be tested end-to-end with no secrets.
  *
- * Per-sender render state is kept in an in-memory Map. That is fine for a
- * local demo and a single-instance deploy, but it is NOT durable: on
- * serverless (Vercel) it can vanish between requests, and button taps then
- * fall back to the program's initial state. A production version needs a
- * real store (the channels package's MessageStore, e.g. Redis/DB) — see
- * GO-LIVE.md.
+ * Per-sender render state lives in a SessionStore (src/lib/session-store.ts):
+ * in-memory with a TTL and a size cap. It is NOT durable across instances or
+ * cold starts; an expired/missing session re-renders from the sample program.
+ * A production version plugs in Redis/DB via setSessionStore() — see GO-LIVE.md.
  */
 
 import { appendFile } from "node:fs/promises";
 
-import { createEngine, type Snapshot } from "@openuidev/channels";
+import { createEngine } from "@openuidev/channels";
 import {
   whatsappChannel,
   decodeReplyId,
   type WaMessage,
 } from "@openuidev/channels/whatsapp";
 
-/**
- * The fixed sample program — the same one the proof script compiles.
- * Content is the invented sample data from src/lib/nonprofit.ts
- * ("Sunshine Seniors of Tampa Bay", fictional, labelled invented in the
- * messages themselves). No real org data.
- */
-export const SAMPLE_PROGRAM = [
-  "root = Root([head, intro, facts, enc, ask, off, pick, next])",
-  '$workflow = ""',
-  '$nextStep = ""',
-  'head = Header("AI policy — Sunshine Seniors of Tampa Bay")',
-  'intro = Text("Invented sample data — demo only; this sample org is fictional. You asked: *What should our AI policy say?*")',
-  'facts = Fields([Field("Org", "Sunshine Seniors of Tampa Bay (fictional sample org)"), Field("Team", "6 staff, 20 volunteers"), Field("Work", "Rides, check-in calls, and tech help for seniors living alone")])',
-  'enc = Markdown("*Encouraged* — safe to do today\\n• Draft donor thank-you notes — a human reads and signs every note\\n• Summarise board meetings — one page the board can check\\n• First draft of a grant application — staff add the real numbers and story\\n• Rewrite flyers in plain English or Spanish — staff approve the final text")',
-  'ask = Markdown("*Ask first* — a named person approves\\n• Post anything public — the exact words are approved first\\n• Use a real client\'s story or photo — needs that person\'s written OK\\n• Email a whole donor list — a human checks the list first")',
-  'off = Markdown("*Off-limits* — never in AI tools\\n• Passwords or bank / card details\\n• A senior\'s health or personal details\\n• AI sending a message with no human check\\n• AI making the final call on who gets help — people decide about people")',
-  'pick = Card("*Pick a starter workflow*\\nAI drafts, a named human checks, a human sends. AI never sends anything alone.", [Button("Grant draft", Action([@Set($workflow, "grant-draft")])), Button("Donor thank-you", Action([@Set($workflow, "donor-thank-you")])), Button("Board summary", Action([@Set($workflow, "board-summary")]))], "Invented sample data — demo only")',
-  'next = Select("Next steps", $nextStep, "What will you do next?", [Option("run-workflow", "Run one workflow", "Pick one workflow and run it once this week"), Option("read-off-limits", "Read Off-limits aloud", "5 minutes at the next staff meeting"), Option("save-board", "Save this board", "Shared drive or a printed copy for all staff"), Option("book-review", "Book a review", "30 minutes in two weeks: what felt risky?")])',
-].join("\n");
+import { MemorySessionStore, type SessionStore } from "@/lib/session-store";
+import { buildSampleProgram, workflowById, workflowCardText } from "@/lib/sample-content";
+import { generateLiveProgram, liveAnswersEnabled } from "@/lib/whatsapp-live";
+
+/** The fixed sample program (built from src/lib/nonprofit.ts). */
+export const SAMPLE_PROGRAM = buildSampleProgram();
 
 const engine = createEngine(whatsappChannel, { quiet: true });
 
-/** Last render state per sender (WhatsApp wa_id). In-memory demo store. */
-const sessions = new Map<string, Snapshot>();
+let sessions: SessionStore = new MemorySessionStore();
+
+/** Swap in a durable store (Redis/DB) — see src/lib/session-store.ts. */
+export function setSessionStore(store: SessionStore): void {
+  sessions = store;
+}
+
+const APOLOGY =
+  "Sorry — I couldn't put together a live answer just now. Here is our sample board instead.";
 
 export function whatsappConfigured(): boolean {
   return Boolean(
@@ -114,22 +107,76 @@ async function sendAll(to: string, messages: WaMessage[]): Promise<void> {
   }
 }
 
-/** A text message arrived: render the sample board and send all of it. */
-export async function handleTextMessage(from: string): Promise<void> {
-  const result = await engine.renderState(SAMPLE_PROGRAM);
-  sessions.set(from, result.state);
+/**
+ * The channel turns an unparseable program into a generic "could not render"
+ * message instead of throwing; users must never see that, so detect it.
+ */
+function isRenderError(result: { text: string }): boolean {
+  return result.text === whatsappChannel.errorMessage().text;
+}
+
+/** Render a program, remember it for `from`, and send every message. */
+async function renderAndSend(from: string, program: string): Promise<number> {
+  const result = await engine.renderState(program);
+  if (result.output.length === 0 || (program !== SAMPLE_PROGRAM && isRenderError(result))) return 0;
+  await sessions.set(from, { program, state: result.state });
   await sendAll(from, result.output);
+  return result.output.length;
+}
+
+/**
+ * Twilio path: the live answer as plain text (the Sandbox has no interactive
+ * messages). Returns null when live answers are off; throws nothing — on any
+ * failure returns { apology } so the caller can add it before the sample board.
+ */
+export async function liveAnswerText(
+  question: string,
+): Promise<{ text: string } | { apology: string } | null> {
+  if (!liveAnswersEnabled() || !question.trim()) return null;
+  try {
+    const result = await engine.renderState(await generateLiveProgram(question));
+    if (!result.text.trim() || isRenderError(result)) throw new Error("model answer compiled to no text");
+    return { text: result.text };
+  } catch (err) {
+    console.error(
+      "[whatsapp] live answer failed, using the sample board:",
+      err instanceof Error ? err.message : "unknown error",
+    );
+    return { apology: APOLOGY };
+  }
+}
+
+/**
+ * A text message arrived. Default: send the sample board. With live answers
+ * on, ask the model first; on ANY failure log it server-side, apologise in
+ * plain English (no error details) and send the sample board.
+ */
+export async function handleTextMessage(from: string, text?: string): Promise<void> {
+  if (liveAnswersEnabled() && text?.trim()) {
+    try {
+      const program = await generateLiveProgram(text);
+      if ((await renderAndSend(from, program)) > 0) return;
+      throw new Error("model answer compiled to no messages");
+    } catch (err) {
+      console.error(
+        "[whatsapp] live answer failed, using the sample board:",
+        err instanceof Error ? err.message : "unknown error",
+      );
+      await sendWhatsAppMessage(from, { type: "text", text: { body: APOLOGY } });
+    }
+  }
+  await renderAndSend(from, SAMPLE_PROGRAM);
 }
 
 /**
  * A button tap or list pick arrived. `replyId` is the id Meta sends back
  * (interactive.button_reply.id / interactive.list_reply.id); `title` is the
- * label the user tapped, which Meta includes in the same payload.
+ * label the user tapped.
  *
  * The tap re-renders the saved program with the new state — no model call.
- * Because WhatsApp messages can't be edited, the re-rendered interactive
- * cards go out as new messages, preceded by a short confirmation naming
- * the tap. The big policy text message is not re-sent (it hasn't changed).
+ * Picking a starter workflow sends its three-step card, then the interactive
+ * cards again (WhatsApp messages can't be edited, so they go out as new
+ * messages). Any other pick just names the choice and re-sends the cards.
  */
 export async function handleInteractiveReply(
   from: string,
@@ -148,22 +195,28 @@ export async function handleInteractiveReply(
     return;
   }
 
-  const priorState =
-    sessions.get(from) ?? (await engine.renderState(SAMPLE_PROGRAM)).state;
+  // Expired or missing session: re-render from the sample program.
+  const session = (await sessions.get(from)) ?? {
+    program: SAMPLE_PROGRAM,
+    state: (await engine.renderState(SAMPLE_PROGRAM)).state,
+  };
   const after = await engine.applyAction(
-    SAMPLE_PROGRAM,
-    priorState,
+    session.program,
+    session.state,
     decoded.actionId,
     decoded.value,
   );
-  sessions.set(from, after.state);
+  const workflow = workflowById(after.state.$workflow);
+  // Clear the pick so choosing the same workflow again still counts as a tap.
+  await sessions.set(from, {
+    program: session.program,
+    state: workflow ? { ...after.state, $workflow: "" } : after.state,
+  });
 
   const label = title?.trim() ? `“${title.trim()}”` : "that option";
   await sendWhatsAppMessage(from, {
     type: "text",
-    text: {
-      body: `You picked ${label}. Choice saved — the board below is re-rendered with it (no new AI call was made).`,
-    },
+    text: { body: workflow ? workflowCardText(workflow) : `You picked ${label}.` },
   });
   await sendAll(
     from,

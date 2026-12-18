@@ -11,6 +11,11 @@ No real org data anywhere.
 
 ## (a) What the script proved
 
+The sample content is edited in one place, `src/lib/nonprofit.ts`;
+`src/lib/sample-content.ts` builds the sample program and the Twilio text from
+it, and the script below bundles that same code (so `whatsapp-payload.json`
+and `whatsapp-system-prompt.txt` regenerate from it).
+
 Script: `scripts/whatsapp-proof.mjs` — run it with:
 
 ```bash
@@ -85,16 +90,22 @@ prefix in the saved snapshot, e.g. `"$workflow"`.)
    the same language the web app already uses, just the WhatsApp component
    library instead of the web one.
 4. `createEngine(whatsappChannel)` compiles the program to `WaMessage[]`
-   payloads (proven above). The app saves `{ program, state }` per message
-   (a real store — database/Redis — not the in-memory default, or buttons
-   stop working after a restart).
+   payloads (proven above). The app saves `{ program, state }` per sender
+   in a `SessionStore` (`src/lib/session-store.ts`: in-memory with a TTL and
+   a size cap by default; plug in database/Redis for production, or buttons
+   fall back to the sample program after a restart).
 5. The app adds `messaging_product` + `to` to each payload and POSTs them,
    in order, to the WhatsApp Cloud API with its access token. The staffer
    sees native text + button + list messages.
+   In this repo that call is built (`src/lib/whatsapp-live.ts`) but off by
+   default: set `WHATSAPP_LIVE_ANSWERS=true` to use it. On any model failure
+   the sender gets a short apology plus the sample board.
 6. **Taps don't call the model.** A tap comes back to the webhook as a reply
    id; `decodeReplyId()` turns it into an action, `applyInteraction()`
    re-renders the saved program with the new state, and the updated card is
-   sent as a **new** message (WhatsApp messages can't be edited). Only a
+   sent as a **new** message (WhatsApp messages can't be edited). Picking a
+   starter workflow shows that workflow's three-step card (AI drafts, a named
+   human checks, a human sends). Only a
    genuinely new question costs a model call.
 
 `@openuidev/channels` is deliberately only the payload layer: it never owns

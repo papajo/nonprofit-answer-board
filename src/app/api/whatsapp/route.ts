@@ -69,7 +69,7 @@ async function processMessage(message: WhatsAppMessage): Promise<void> {
   if (!from) return;
 
   if (message.type === "text") {
-    await handleTextMessage(from);
+    await handleTextMessage(from, message.text?.body);
     return;
   }
 
