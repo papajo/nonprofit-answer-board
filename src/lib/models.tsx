@@ -50,13 +50,48 @@ export const MODEL_OPTIONS: ModelOption[] = [
     logo: logo.google,
   },
 
-  { id: "openai/gpt-6.2-astra", name: "GPT-6.2 Astra", group: "OpenAI", logo: logo.openai },
-  { id: "openai/gpt-6.2-sol", name: "GPT-6.2 Sol", group: "OpenAI", logo: logo.openai },
-  { id: "openai/gpt-6.1-terra", name: "GPT-6.1 Terra", group: "OpenAI", logo: logo.openai },
-  { id: "openai/gpt-6.1-sol", name: "GPT-6.1 Sol", group: "OpenAI", logo: logo.openai },
-  { id: "openai/gpt-6-luna", name: "GPT-6 Luna", group: "OpenAI", logo: logo.openai },
-  { id: "openai/gpt-6-sol", name: "GPT-6 Sol", group: "OpenAI", logo: logo.openai },
-  { id: "openai/gpt-6-astra", name: "GPT-6 Astra", group: "OpenAI", logo: logo.openai },
+  {
+    id: "openai/gpt-6.2-astra",
+    name: "GPT-6.2 Astra",
+    group: "OpenAI",
+    logo: logo.openai,
+  },
+  {
+    id: "openai/gpt-6.2-sol",
+    name: "GPT-6.2 Sol",
+    group: "OpenAI",
+    logo: logo.openai,
+  },
+  {
+    id: "openai/gpt-6.1-terra",
+    name: "GPT-6.1 Terra",
+    group: "OpenAI",
+    logo: logo.openai,
+  },
+  {
+    id: "openai/gpt-6.1-sol",
+    name: "GPT-6.1 Sol",
+    group: "OpenAI",
+    logo: logo.openai,
+  },
+  {
+    id: "openai/gpt-6-luna",
+    name: "GPT-6 Luna",
+    group: "OpenAI",
+    logo: logo.openai,
+  },
+  {
+    id: "openai/gpt-6-sol",
+    name: "GPT-6 Sol",
+    group: "OpenAI",
+    logo: logo.openai,
+  },
+  {
+    id: "openai/gpt-6-astra",
+    name: "GPT-6 Astra",
+    group: "OpenAI",
+    logo: logo.openai,
+  },
 
   {
     id: "anthropic/claude-haiku-5.5",
@@ -89,16 +124,50 @@ export const MODEL_OPTIONS: ModelOption[] = [
     logo: logo.anthropic,
   },
 
-  { id: "google/gemini-4-neon", name: "Gemini 4 Neon", group: "Google", logo: logo.google },
-  { id: "google/gemini-4-hydrogen", name: "Gemini 4 Hydrogen", group: "Google", logo: logo.google },
-  { id: "google/gemini-4-carbon", name: "Gemini 4 Carbon", group: "Google", logo: logo.google },
-  { id: "google/gemini-4-argon", name: "Gemini 4 Argon", group: "Google", logo: logo.google },
+  {
+    id: "google/gemini-4-neon",
+    name: "Gemini 4 Neon",
+    group: "Google",
+    logo: logo.google,
+  },
+  {
+    id: "google/gemini-4-hydrogen",
+    name: "Gemini 4 Hydrogen",
+    group: "Google",
+    logo: logo.google,
+  },
+  {
+    id: "google/gemini-4-carbon",
+    name: "Gemini 4 Carbon",
+    group: "Google",
+    logo: logo.google,
+  },
+  {
+    id: "google/gemini-4-argon",
+    name: "Gemini 4 Argon",
+    group: "Google",
+    logo: logo.google,
+  },
 ];
 
-const MODEL_IDS = new Set(MODEL_OPTIONS.map((model) => model.id));
+/** Free models: the "Included" group (ids end in `-free`). */
+export function isFreeModel(model: ModelOption): boolean {
+  return model.group === "Included" && model.id.endsWith("-free");
+}
 
-/** Absent → default; unknown → null (the route rejects it). */
+/** True when PUBLIC_DEMO=true: only free models are accepted and shown. Server-side env. */
+export function isPublicDemo(): boolean {
+  return process.env.PUBLIC_DEMO === "true";
+}
+
+/** The models the switcher shows and the server accepts. */
+export function availableModels(publicDemo: boolean): ModelOption[] {
+  return publicDemo ? MODEL_OPTIONS.filter(isFreeModel) : MODEL_OPTIONS;
+}
+
+/** Absent → default; unknown (or paid, in public demo mode) → null (the route rejects it). */
 export function resolveRequestedModel(model: unknown): string | null {
   if (model === undefined || model === null || model === "") return DEFAULT_MODEL;
-  return typeof model === "string" && MODEL_IDS.has(model) ? model : null;
+  if (typeof model !== "string") return null;
+  return availableModels(isPublicDemo()).some((option) => option.id === model) ? model : null;
 }

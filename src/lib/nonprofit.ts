@@ -51,6 +51,10 @@ export const SAMPLE_POLICY: Record<
 };
 
 export type Workflow = {
+  /** Stable id used in WhatsApp button state, e.g. "grant-draft". */
+  id: string;
+  /** Short label for buttons and number menus (WhatsApp clips at 20 chars). */
+  short: string;
   name: string;
   draft: string;
   check: string;
@@ -59,18 +63,24 @@ export type Workflow = {
 
 export const SAMPLE_WORKFLOWS: Workflow[] = [
   {
+    id: "grant-draft",
+    short: "Grant draft",
     name: "Grant draft",
     draft: "AI writes a first draft from your mission, last year's report, and the funder's questions.",
     check: "Named human: the director checks every number and story against source documents.",
     send: "A human submits it. AI never submits a grant alone.",
   },
   {
+    id: "donor-thank-you",
+    short: "Donor thank-you",
     name: "Donor thank-you",
     draft: "AI drafts a warm thank-you using the donor's name, gift, and what it funded.",
     check: "Named human: the staffer who knows the donor reads, edits, and signs it.",
     send: "A human sends it. AI never emails a donor alone.",
   },
   {
+    id: "board-summary",
+    short: "Board summary",
     name: "Board-meeting summary",
     draft: "AI turns meeting notes into decisions, who owns each task, and due dates.",
     check: "Named human: the board secretary checks decisions and names before sharing.",
@@ -83,6 +93,14 @@ export const SAMPLE_NEXT_STEPS = [
   "Read the Off-limits list out loud at the next staff meeting — 5 minutes.",
   "Save this board where all staff can find it (shared drive or printed copy).",
   "Book a 30-minute review in two weeks: what worked, what felt risky.",
+];
+
+/** Short titles for SAMPLE_NEXT_STEPS (same order) — WhatsApp list rows clip at 24 chars. */
+export const SAMPLE_NEXT_STEP_TITLES = [
+  "Run one workflow",
+  "Read Off-limits aloud",
+  "Save this board",
+  "Book a review",
 ];
 
 export const SAMPLE_QUESTIONS = [

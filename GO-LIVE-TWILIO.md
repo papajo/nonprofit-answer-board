@@ -51,10 +51,14 @@ one from *your* Vercel success screen — Step 3 needs it.
 3. You land in the **Twilio Console**. Leave the tab open.
 
 > **Never paste Twilio credentials into chat, email, or the GitHub
-> repo.** This demo never needs them at all: the app only *replies* to
-> messages Twilio forwards, it never logs in to Twilio or sends through
-> Twilio's API. If any step asks for an Account SID or Auth Token for
-> this demo, stop — that step is not part of this flow.
+> repo.** The app only *replies* to messages Twilio forwards; it never
+> logs in to Twilio or sends through Twilio's API. The one value it needs
+> is the **Auth Token**, only to check that incoming requests really come
+> from Twilio: copy it from Twilio Console → Account Info and set it as
+> `TWILIO_AUTH_TOKEN` in your hosting env screen (never anywhere else).
+> **Required in production** — unsigned requests get 401. If a proxy
+> changes the URL Twilio calls, set `TWILIO_WEBHOOK_URL` to the exact
+> URL pasted in Step 4.
 
 ## Step 2 — Push + deploy (see the ⚠️ note at the top)
 

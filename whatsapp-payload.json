@@ -1,8 +1,8 @@
 {
   "proof": "Nonprofit Answer Board — OpenUI Lang compiled to WhatsApp Cloud API payloads by @openuidev/channels (whatsappChannel). No model call, no API key.",
   "sampleData": "INVENTED SAMPLE DATA — demo only. 'Sunshine Seniors of Tampa Bay' is a fictional sample org from src/lib/nonprofit.ts. No real org data.",
-  "systemPromptChars": 10375,
-  "program": "root = Root([head, intro, facts, enc, ask, off, pick, next])\n$workflow = \"\"\n$nextStep = \"\"\nhead = Header(\"AI policy — Sunshine Seniors of Tampa Bay\")\nintro = Text(\"Invented sample data — demo only; this sample org is fictional. You asked: *What should our AI policy say?*\")\nfacts = Fields([Field(\"Org\", \"Sunshine Seniors of Tampa Bay (fictional sample org)\"), Field(\"Team\", \"6 staff, 20 volunteers\"), Field(\"Work\", \"Rides, check-in calls, and tech help for seniors living alone\")])\nenc = Markdown(\"*Encouraged* — safe to do today\\n• Draft donor thank-you notes — a human reads and signs every note\\n• Summarise board meetings — one page the board can check\\n• First draft of a grant application — staff add the real numbers and story\\n• Rewrite flyers in plain English or Spanish — staff approve the final text\")\nask = Markdown(\"*Ask first* — a named person approves\\n• Post anything public — the exact words are approved first\\n• Use a real client's story or photo — needs that person's written OK\\n• Email a whole donor list — a human checks the list first\")\noff = Markdown(\"*Off-limits* — never in AI tools\\n• Passwords or bank / card details\\n• A senior's health or personal details\\n• AI sending a message with no human check\\n• AI making the final call on who gets help — people decide about people\")\npick = Card(\"*Pick a starter workflow*\\nAI drafts, a named human checks, a human sends. AI never sends anything alone.\", [Button(\"Grant draft\", Action([@Set($workflow, \"grant-draft\")])), Button(\"Donor thank-you\", Action([@Set($workflow, \"donor-thank-you\")])), Button(\"Board summary\", Action([@Set($workflow, \"board-summary\")]))], \"Invented sample data — demo only\")\nnext = Select(\"Next steps\", $nextStep, \"What will you do next?\", [Option(\"run-workflow\", \"Run one workflow\", \"Pick one workflow and run it once this week\"), Option(\"read-off-limits\", \"Read Off-limits aloud\", \"5 minutes at the next staff meeting\"), Option(\"save-board\", \"Save this board\", \"Shared drive or a printed copy for all staff\"), Option(\"book-review\", \"Book a review\", \"30 minutes in two weeks: what felt risky?\")])",
+  "systemPromptChars": 11082,
+  "program": "root = Root([head, intro, facts, g0, g1, g2, pick, next])\n$workflow = \"\"\n$nextStep = \"\"\nhead = Header(\"AI policy — Sunshine Seniors of Tampa Bay\")\nintro = Text(\"Invented sample data — demo only; this sample org is fictional. You asked: *What should our AI policy say?*\")\nfacts = Fields([Field(\"Org\", \"Sunshine Seniors of Tampa Bay (fictional sample org)\"), Field(\"Team\", \"6 staff, 20 volunteers\"), Field(\"Work\", \"Rides, check-in calls, and tech help for seniors living alone\")])\ng0 = Markdown(\"*Encouraged* — safe to do today\\n• Draft donor thank-you notes — A human reads and signs every note before it goes out.\\n• Summarise board meetings — Turns long notes into a one-page summary the board can check.\\n• First draft of a grant application — AI starts it, staff fill in the real numbers and story.\\n• Rewrite flyers in plain English or Spanish — Same facts, easier words. Staff approve the final text.\")\ng1 = Markdown(\"*Ask first* — a named person approves\\n• Post anything public (social media, website) — A named staff member approves the exact words first.\\n• Use a real client's story or photo — Needs that person's written OK first.\\n• Email a whole donor list — One wrong list is hard to undo — a human checks it.\")\ng2 = Markdown(\"*Off-limits* — never in AI tools\\n• Enter passwords or bank / card details — AI tools must never hold the keys to money or accounts.\\n• Share a senior's health or personal details — Private information stays out of AI tools, always.\\n• Let AI send a message with no human check — Every outgoing message gets human eyes first.\\n• Make the final call on who gets help — People decide about people. AI can only organise facts.\")\npick = Card(\"*Pick a starter workflow*\\nAI drafts, a named human checks, a human sends. AI never sends anything alone.\", [Button(\"Grant draft\", Action([@Set($workflow, \"grant-draft\")])), Button(\"Donor thank-you\", Action([@Set($workflow, \"donor-thank-you\")])), Button(\"Board summary\", Action([@Set($workflow, \"board-summary\")]))], \"Invented sample data — demo only\")\nnext = Select(\"Next steps\", $nextStep, \"What will you do next?\", [Option(\"step-1\", \"Run one workflow\", \"Pick one workflow above and run it once this week, with a named checker.\"), Option(\"step-2\", \"Read Off-limits aloud\", \"Read the Off-limits list out loud at the next staff meeting — 5 minutes.\"), Option(\"step-3\", \"Save this board\", \"Save this board where all staff can find it (shared drive or printed copy).\"), Option(\"step-4\", \"Book a review\", \"Book a 30-minute review in two weeks: what worked, what felt risky.\")])",
   "fallbackText": "AI policy — Sunshine Seniors of Tampa Bay",
   "actionMap": [
     "el_0",
@@ -16,7 +16,7 @@
       "to": "<RECIPIENT_PHONE_INTERNATIONAL_FORMAT>",
       "type": "text",
       "text": {
-        "body": "*AI policy — Sunshine Seniors of Tampa Bay*\n\nInvented sample data — demo only; this sample org is fictional. You asked: *What should our AI policy say?*\n\n*Org:* Sunshine Seniors of Tampa Bay (fictional sample org)\n*Team:* 6 staff, 20 volunteers\n*Work:* Rides, check-in calls, and tech help for seniors living alone\n\n*Encouraged* — safe to do today\n• Draft donor thank-you notes — a human reads and signs every note\n• Summarise board meetings — one page the board can check\n• First draft of a grant application — staff add the real numbers and story\n• Rewrite flyers in plain English or Spanish — staff approve the final text\n\n*Ask first* — a named person approves\n• Post anything public — the exact words are approved first\n• Use a real client's story or photo — needs that person's written OK\n• Email a whole donor list — a human checks the list first\n\n*Off-limits* — never in AI tools\n• Passwords or bank / card details\n• A senior's health or personal details\n• AI sending a message with no human check\n• AI making the final call on who gets help — people decide about people"
+        "body": "*AI policy — Sunshine Seniors of Tampa Bay*\n\nInvented sample data — demo only; this sample org is fictional. You asked: *What should our AI policy say?*\n\n*Org:* Sunshine Seniors of Tampa Bay (fictional sample org)\n*Team:* 6 staff, 20 volunteers\n*Work:* Rides, check-in calls, and tech help for seniors living alone\n\n*Encouraged* — safe to do today\n• Draft donor thank-you notes — A human reads and signs every note before it goes out.\n• Summarise board meetings — Turns long notes into a one-page summary the board can check.\n• First draft of a grant application — AI starts it, staff fill in the real numbers and story.\n• Rewrite flyers in plain English or Spanish — Same facts, easier words. Staff approve the final text.\n\n*Ask first* — a named person approves\n• Post anything public (social media, website) — A named staff member approves the exact words first.\n• Use a real client's story or photo — Needs that person's written OK first.\n• Email a whole donor list — One wrong list is hard to undo — a human checks it.\n\n*Off-limits* — never in AI tools\n• Enter passwords or bank / card details — AI tools must never hold the keys to money or accounts.\n• Share a senior's health or personal details — Private information stays out of AI tools, always.\n• Let AI send a message with no human check — Every outgoing message gets human eyes first.\n• Make the final call on who gets help — People decide about people. AI can only organise facts."
       }
     },
     {
@@ -73,24 +73,24 @@
             {
               "rows": [
                 {
-                  "id": "chat:{\"a\":\"next\",\"v\":\"run-workflow\"}",
+                  "id": "chat:{\"a\":\"next\",\"v\":\"step-1\"}",
                   "title": "Run one workflow",
-                  "description": "Pick one workflow and run it once this week"
+                  "description": "Pick one workflow above and run it once this week, with a named checker."
                 },
                 {
-                  "id": "chat:{\"a\":\"next\",\"v\":\"read-off-limits\"}",
+                  "id": "chat:{\"a\":\"next\",\"v\":\"step-2\"}",
                   "title": "Read Off-limits aloud",
-                  "description": "5 minutes at the next staff meeting"
+                  "description": "Read the Off-limits list out loud at the next staff meeting — 5 minutes."
                 },
                 {
-                  "id": "chat:{\"a\":\"next\",\"v\":\"save-board\"}",
+                  "id": "chat:{\"a\":\"next\",\"v\":\"step-3\"}",
                   "title": "Save this board",
-                  "description": "Shared drive or a printed copy for all staff"
+                  "description": "Save this board where all staff can find it (shared drive or printed co…"
                 },
                 {
-                  "id": "chat:{\"a\":\"next\",\"v\":\"book-review\"}",
+                  "id": "chat:{\"a\":\"next\",\"v\":\"step-4\"}",
                   "title": "Book a review",
-                  "description": "30 minutes in two weeks: what felt risky?"
+                  "description": "Book a 30-minute review in two weeks: what worked, what felt risky."
                 }
               ]
             }
@@ -115,7 +115,7 @@
         "to": "<RECIPIENT_PHONE_INTERNATIONAL_FORMAT>",
         "type": "text",
         "text": {
-          "body": "*AI policy — Sunshine Seniors of Tampa Bay*\n\nInvented sample data — demo only; this sample org is fictional. You asked: *What should our AI policy say?*\n\n*Org:* Sunshine Seniors of Tampa Bay (fictional sample org)\n*Team:* 6 staff, 20 volunteers\n*Work:* Rides, check-in calls, and tech help for seniors living alone\n\n*Encouraged* — safe to do today\n• Draft donor thank-you notes — a human reads and signs every note\n• Summarise board meetings — one page the board can check\n• First draft of a grant application — staff add the real numbers and story\n• Rewrite flyers in plain English or Spanish — staff approve the final text\n\n*Ask first* — a named person approves\n• Post anything public — the exact words are approved first\n• Use a real client's story or photo — needs that person's written OK\n• Email a whole donor list — a human checks the list first\n\n*Off-limits* — never in AI tools\n• Passwords or bank / card details\n• A senior's health or personal details\n• AI sending a message with no human check\n• AI making the final call on who gets help — people decide about people"
+          "body": "*AI policy — Sunshine Seniors of Tampa Bay*\n\nInvented sample data — demo only; this sample org is fictional. You asked: *What should our AI policy say?*\n\n*Org:* Sunshine Seniors of Tampa Bay (fictional sample org)\n*Team:* 6 staff, 20 volunteers\n*Work:* Rides, check-in calls, and tech help for seniors living alone\n\n*Encouraged* — safe to do today\n• Draft donor thank-you notes — A human reads and signs every note before it goes out.\n• Summarise board meetings — Turns long notes into a one-page summary the board can check.\n• First draft of a grant application — AI starts it, staff fill in the real numbers and story.\n• Rewrite flyers in plain English or Spanish — Same facts, easier words. Staff approve the final text.\n\n*Ask first* — a named person approves\n• Post anything public (social media, website) — A named staff member approves the exact words first.\n• Use a real client's story or photo — Needs that person's written OK first.\n• Email a whole donor list — One wrong list is hard to undo — a human checks it.\n\n*Off-limits* — never in AI tools\n• Enter passwords or bank / card details — AI tools must never hold the keys to money or accounts.\n• Share a senior's health or personal details — Private information stays out of AI tools, always.\n• Let AI send a message with no human check — Every outgoing message gets human eyes first.\n• Make the final call on who gets help — People decide about people. AI can only organise facts."
         }
       },
       {
@@ -172,24 +172,24 @@
               {
                 "rows": [
                   {
-                    "id": "chat:{\"a\":\"next\",\"v\":\"run-workflow\"}",
+                    "id": "chat:{\"a\":\"next\",\"v\":\"step-1\"}",
                     "title": "Run one workflow",
-                    "description": "Pick one workflow and run it once this week"
+                    "description": "Pick one workflow above and run it once this week, with a named checker."
                   },
                   {
-                    "id": "chat:{\"a\":\"next\",\"v\":\"read-off-limits\"}",
+                    "id": "chat:{\"a\":\"next\",\"v\":\"step-2\"}",
                     "title": "Read Off-limits aloud",
-                    "description": "5 minutes at the next staff meeting"
+                    "description": "Read the Off-limits list out loud at the next staff meeting — 5 minutes."
                   },
                   {
-                    "id": "chat:{\"a\":\"next\",\"v\":\"save-board\"}",
+                    "id": "chat:{\"a\":\"next\",\"v\":\"step-3\"}",
                     "title": "Save this board",
-                    "description": "Shared drive or a printed copy for all staff"
+                    "description": "Save this board where all staff can find it (shared drive or printed co…"
                   },
                   {
-                    "id": "chat:{\"a\":\"next\",\"v\":\"book-review\"}",
+                    "id": "chat:{\"a\":\"next\",\"v\":\"step-4\"}",
                     "title": "Book a review",
-                    "description": "30 minutes in two weeks: what felt risky?"
+                    "description": "Book a 30-minute review in two weeks: what worked, what felt risky."
                   }
                 ]
               }
